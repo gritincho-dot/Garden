@@ -13,6 +13,8 @@ export type SvgFamily =
   | "sword" | "flower-rose" | "flower-round" | "orchid"
   | "vine" | "fern" | "tree" | "shrub" | "aquatic";
 
+export type Season = "spring" | "summer" | "autumn" | "winter" | "monsoon" | "eclipse";
+
 export interface PlantColorPalette {
   leaf: string;
   leaf2: string;
@@ -53,6 +55,9 @@ export interface PlantDef {
   stageNames: [string, string, string, string, string];
   svgFamily: SvgFamily;
   palette: PlantColorPalette;
+  likes: Suit[];
+  dislikes: Suit[];
+  darkPlant: boolean;
 }
 
 export interface ActivePlant {
@@ -81,6 +86,14 @@ export interface HandResult {
   weatherTrigger?: Weather;
 }
 
+export interface ComboResult {
+  label: string;
+  h: number;
+  g: number;
+  hp: number;
+  positive: boolean;
+}
+
 export interface GameState {
   slots: (ActivePlant | null)[];
   hand: CardDef[];
@@ -96,6 +109,10 @@ export interface GameState {
   animatingCards: number[];
   weather: Weather;
   weatherTicksLeft: number;
+  season: Season;
+  seasonTick: number;
+  lastPlayedSuit: Suit | null;
+  comboResult: ComboResult | null;
 }
 
 export type GameAction =
@@ -107,5 +124,6 @@ export type GameAction =
   | { type: "REMOVE_PLANT"; slotIndex: number }
   | { type: "CLEAR_FLASH" }
   | { type: "CLEAR_LAST_HAND" }
+  | { type: "CLEAR_COMBO" }
   | { type: "BUY_CARD"; cardId: string; replaceIndex: number }
   | { type: "BUY_SEED"; plantId: string; quantity: number };

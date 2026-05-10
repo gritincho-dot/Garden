@@ -1,4 +1,4 @@
-import { CardDef, PlantDef, PlantCategory, SvgFamily, PlantColorPalette, PlantRarity } from "./game-types";
+import { CardDef, PlantDef, PlantCategory, SvgFamily, PlantColorPalette, PlantRarity, Suit } from "./game-types";
 
 // ─── Card definitions (50+) ──────────────────────────────────────────────────
 
@@ -106,7 +106,7 @@ function plant(
   leaf: string, leaf2: string, stem: string, flower: string, accent: string,
   desc: string, flavor: string,
   s1: string, s2: string, s3: string, s4: string, s5: string
-): PlantDef {
+): Omit<PlantDef, "likes" | "dislikes" | "darkPlant"> {
   return {
     id, name, scientificName: sci, category: cat, difficulty: diff,
     healthLossRate: hlr, shopCost: cost, bloomReward: reward, rarity,
@@ -117,11 +117,66 @@ function plant(
   };
 }
 
+// ─── Plant affinities ────────────────────────────────────────────────────────
+
+const CAT_DEFAULTS: Record<PlantCategory, { likes: Suit[]; dislikes: Suit[]; dark?: boolean }> = {
+  succulent: { likes: ["light", "earth"], dislikes: ["water"] },
+  cactus:    { likes: ["earth", "light"], dislikes: ["water"] },
+  tropical:  { likes: ["water", "care"],  dislikes: [] },
+  flower:    { likes: ["light", "water"], dislikes: [] },
+  herb:      { likes: ["light", "care"],  dislikes: [] },
+  fern:      { likes: ["water", "care"],  dislikes: ["light"] },
+  vine:      { likes: ["water", "light"], dislikes: [] },
+  tree:      { likes: ["earth", "light"], dislikes: [] },
+  aquatic:   { likes: ["water", "earth"], dislikes: ["light"] },
+};
+
+const AFFINITY_OVERRIDES: Record<string, Partial<{ likes: Suit[]; dislikes: Suit[]; dark: boolean }>> = {
+  // Shade lovers / dark plants
+  Haworthia:       { likes: ["earth", "care"],  dislikes: ["light", "water"], dark: true },
+  ZZPlant:         { likes: ["earth", "care"],  dislikes: ["light"],          dark: true },
+  Calathea:        { likes: ["water", "care"],  dislikes: ["light"],          dark: true },
+  Maranta:         { likes: ["water", "care"],  dislikes: ["light"],          dark: true },
+  NervePlant:      { likes: ["water", "care"],  dislikes: ["light"],          dark: true },
+  SheetMoss:       { likes: ["water", "care"],  dislikes: ["light", "earth"], dark: true },
+  CushionMoss:     { likes: ["water", "care"],  dislikes: ["light", "earth"], dark: true },
+  MaidenhairFern:  { likes: ["water", "care"],  dislikes: ["light", "earth"], dark: true },
+  RabbitFootFern:  { likes: ["water", "care"],  dislikes: ["light"],          dark: true },
+  QueenOfNight:    { likes: ["care", "earth"],  dislikes: ["light", "water"], dark: true },
+  MoonCactus:      { likes: ["light", "care"],  dislikes: ["water"] },
+  ChristmasCactus: { likes: ["care", "light"],  dislikes: ["water"] },
+  Aeonium:         { likes: ["light", "earth"], dislikes: ["care"],           dark: true },
+  // Sun lovers
+  Sunflower:       { likes: ["light", "light"], dislikes: ["earth"] },
+  BirdOfParadise:  { likes: ["light", "earth"], dislikes: ["water"] },
+  Croton:          { likes: ["light", "care"],  dislikes: [] },
+  Agave:           { likes: ["earth", "light"], dislikes: ["water", "care"] },
+  Lavender:        { likes: ["light", "earth"], dislikes: ["water"] },
+  // Care lovers
+  Orchid:          { likes: ["care", "light"],  dislikes: ["water", "earth"] },
+  Rose:            { likes: ["care", "light"],  dislikes: [] },
+  Jasmine:         { likes: ["care", "water"],  dislikes: [] },
+  PeaceLily:       { likes: ["water", "care"],  dislikes: ["light"] },
+  Hydrangea:       { likes: ["water", "care"],  dislikes: ["earth"] },
+  RexBegonia:      { likes: ["care", "water"],  dislikes: ["light"] },
+  Caladium:        { likes: ["water", "care"],  dislikes: ["light"] },
+  // Water lovers
+  Monstera:        { likes: ["care", "light"],  dislikes: [] },
+  // Tough / resilient
+  SnakePlant:      { likes: ["earth", "light"], dislikes: ["water"] },
+  GoldenPothos:    { likes: ["water", "light"], dislikes: [] },
+  Ceropegia:       { likes: ["light", "care"],  dislikes: ["water"] },
+  // Tree-specific
+  TreeFern:        { likes: ["water", "earth"], dislikes: ["light"] },
+  // Mushrooms/aquatics
+  Cactus:          { likes: ["earth"],           dislikes: ["water", "care"] },
+  BarrelCactus:    { likes: ["earth", "light"],  dislikes: ["water", "care"] },
+  GoldenBarrel:    { likes: ["earth", "light"],  dislikes: ["water", "care"] },
+};
+
 // ─── All 135+ plants ─────────────────────────────────────────────────────────
 
-export const PLANTS: Record<string, PlantDef> = {};
-
-const ALL_PLANTS: PlantDef[] = [
+const ALL_PLANTS_RAW: ReturnType<typeof plant>[] = [
   // ══ SUCCULENTS (22) ══════════════════════════════════════════════════════
   plant("Echeveria",      "Echeveria",      "Echeveria elegans",        "succulent","Very Easy",2,5,3,   "common",  "rosette",    "#7dc47d","#5aaa5a","#5a3a1a","#e8a0b8","#d4f7a0","Compact rosette with pastel-tipped leaves.","Time slows when you gaze into a rosette.",      "Seed","Sprout","Rosette","Full Rosette","Blooming"),
   plant("Haworthia",      "Haworthia",      "Haworthia fasciata",       "succulent","Very Easy",2,5,3,   "common",  "rosette",    "#2d5a2d","#1a3a1a","#1a1a0a","#ffffff","#94a3b8","Dark-banded rosette that thrives in shade.","Stripes earned in centuries of shade.",           "Seedling","Banding","Rosette","Dense","Blooming"),
@@ -190,7 +245,7 @@ const ALL_PLANTS: PlantDef[] = [
   plant("Rose",           "Rose",           "Rosa damascena",           "flower",  "Medium",   5,15,6,  "rare",    "flower-rose","#2d6a1e","#d42d2d","#2d6a1e","#d42d2d","#fda4af","Romantic and demanding. Worth every petal.","Beauty forged through thorns and stubborn grace.","Hip","Shoot","Budded","Blushing","Full Bloom"),
   plant("Sunflower",      "Sunflower",      "Helianthus annuus",        "flower",  "Medium",   6,15,6,  "rare",    "flower-round","#4a8a20","#f5c500","#4a8a20","#f5c500","#fef3c7","Loves sunlight. Towers when it blooms.","It never stops turning toward the light.",       "Kernel","Seedling","Stalking","Heading","Solar Crown"),
   plant("Orchid",         "Orchid",         "Phalaenopsis amabilis",    "flower",  "Hard",     8,25,10, "legendary","orchid",    "#5a9a2a","#c060d0","#5a9a2a","#c060d0","#f5d0fe","Delicate and exquisite. High risk, high reward.","A bloom worth a thousand patient seasons.",     "Keiki","Rhizome","Leafing","Spiking","Anthesis"),
-  plant("Tulip",          "Tulip",          "Tulipa gesneriana",        "flower",  "Easy",     4,10,5,  "uncommon","flower-stem","#2d6a1e","#e84040","#2d6a1e","#e84040","#fda4af","Classic cup-shaped bloom in bold colours.","Spring's first bold promise.",                  "Bulb","Shoot","Leaf","Bud","Open"),
+  plant("Tulip",          "Tulip",          "Tulipa gesneriana",        "flower",  "Easy",     4,10,5,  "uncommon","flower-rose","#2d6a1e","#e84040","#2d6a1e","#e84040","#fda4af","Classic cup-shaped bloom in bold colours.","Spring's first bold promise.",                  "Bulb","Shoot","Leaf","Bud","Open"),
   plant("Lavender",       "Lavender",       "Lavandula angustifolia",   "flower",  "Easy",     3,10,4,  "uncommon","shrub",      "#8a7aaa","#6a5a8a","#8a7aaa","#c084fc","#e9d5ff","Silver-green bush with fragrant purple spikes.","Close your eyes and you are halfway there.",    "Seed","Shoot","Bush","Spiking","Purple Haze"),
   plant("Daisy",          "Daisy",          "Leucanthemum vulgare",     "flower",  "Very Easy",2,5,3,   "common",  "flower-round","#2d6a1e","#ffffff","#2d6a1e","#ffffff","#fef9c3","White petals surrounding a sunny yellow centre.","The most cheerful punctuation in a field.",    "Seed","Shoot","Leafy","Bud","White Star"),
   plant("Peony",          "Peony",          "Paeonia lactiflora",       "flower",  "Medium",   5,20,8,  "rare",    "flower-rose","#1a5a1a","#ff8aad","#1a5a1a","#ff8aad","#fce7f3","Luxuriously full soft-petalled blooms.","Decadence made acceptable by beauty.",          "Root","Shoot","Leafy","Bud","Full Bloom"),
@@ -198,7 +253,7 @@ const ALL_PLANTS: PlantDef[] = [
   plant("Hibiscus",       "Hibiscus",       "Hibiscus rosa-sinensis",   "flower",  "Easy",     4,12,5,  "uncommon","flower-round","#1a5a1a","#e84040","#1a5a1a","#e84040","#fda4af","Bold trumpet-shaped flowers in tropical reds.","A shout of colour in a quiet garden.",          "Seed","Shoot","Branching","Budding","Trumpet"),
   plant("Jasmine",        "Jasmine",        "Jasminum polyanthum",      "flower",  "Easy",     4,12,5,  "uncommon","vine",       "#2d5a1a","#ffffff","#2d5a1a","#ffffff","#f0fdf4","Twining vine with intensely fragrant white stars.","You smell it before you see it.",               "Seed","Twining","Leafy","Budding","White Stars"),
   plant("Magnolia",       "Magnolia",       "Magnolia grandiflora",     "flower",  "Medium",   4,20,8,  "rare",    "tree",       "#1a4a1a","#f8f8f8","#5a3a1a","#f8f8f8","#fce7f3","Large waxy white flowers on a noble tree.","Ancient as the first flowering trees on Earth.", "Seed","Sapling","Leafy","Budding","Grand Bloom"),
-  plant("Lily",           "Easter Lily",    "Lilium longiflorum",       "flower",  "Easy",     4,12,5,  "uncommon","flower-stem","#1a5a1a","#ffffff","#1a5a1a","#ffffff","#fef9c3","Trumpet-shaped pristine white blooms.","Purity measured in petals.",                    "Bulb","Shoot","Stemming","Budding","Trumpet"),
+  plant("Lily",           "Easter Lily",    "Lilium longiflorum",       "flower",  "Easy",     4,12,5,  "uncommon","flower-rose","#1a5a1a","#ffffff","#1a5a1a","#ffffff","#fef9c3","Trumpet-shaped pristine white blooms.","Purity measured in petals.",                    "Bulb","Shoot","Stemming","Budding","Trumpet"),
   plant("Iris",           "Iris",           "Iris germanica",           "flower",  "Easy",     4,12,5,  "uncommon","sword",      "#4a6a8a","#8080cc","#1a4a1a","#8080cc","#e0e7ff","Tall sword leaves with ruffled purple-blue blooms.","A Greek messenger dressed in violet.",          "Rhizome","Fan","Stem","Bud","Blue Bloom"),
   plant("Hydrangea",      "Hydrangea",      "Hydrangea macrophylla",    "flower",  "Easy",     4,12,5,  "uncommon","shrub",      "#1a4a1a","#8080cc","#1a4a1a","#8080cc","#e0e7ff","Globe clusters of blue or pink florets.","It reads the soil's pH like a mood ring.",      "Seed","Shoot","Branching","Globing","Ball Bloom"),
   plant("Dahlia",         "Dahlia",         "Dahlia pinnata",           "flower",  "Medium",   5,15,6,  "rare",    "flower-rose","#1a5a1a","#e84040","#1a5a1a","#e84040","#fda4af","Geometric multi-layered blooms in fiery tones.","Mathematical perfection in petals.",           "Tuber","Shoot","Leafy","Budding","Ball Bloom"),
@@ -208,9 +263,9 @@ const ALL_PLANTS: PlantDef[] = [
   plant("Cosmos",         "Cosmos",         "Cosmos bipinnatus",        "flower",  "Very Easy",2,5,3,   "common",  "flower-round","#1a4a1a","#ff8aad","#1a4a1a","#ff8aad","#fce7f3","Feathery foliage with bowl-shaped pink flowers.","Delicate enough to be poetry.",               "Seed","Feathery","Stemming","Budding","Pink Bowl"),
   plant("Aster",          "Aster",          "Aster amellus",            "flower",  "Easy",     3,8,4,   "uncommon","flower-round","#1a4a1a","#9060c0","#1a4a1a","#9060c0","#e9d5ff","Star-shaped purple blooms with yellow centres.","A purple starburst in the autumn garden.",     "Seed","Rosette","Branching","Budding","Star Bloom"),
   plant("GerberaDaisy",   "Gerbera Daisy",  "Gerbera jamesonii",        "flower",  "Easy",     3,10,5,  "uncommon","flower-round","#1a4a1a","#e84040","#1a4a1a","#e84040","#fda4af","Bold oversized daisy in vivid reds.","The happiest flower in any room.",              "Seed","Rosette","Stemming","Bud","Bright Bloom"),
-  plant("Delphinium",     "Delphinium",     "Delphinium elatum",        "flower",  "Hard",     6,20,8,  "rare",    "flower-stem","#1a4a1a","#4060cc","#1a4a1a","#4060cc","#bfdbfe","Towering blue spires of florets.","The sky reached down and grew flowers.",        "Seed","Rosette","Shoot","Spike","Blue Tower"),
-  plant("Foxglove",       "Foxglove",       "Digitalis purpurea",       "flower",  "Medium",   4,12,5,  "uncommon","flower-stem","#1a4a1a","#c060c0","#1a4a1a","#c060c0","#f5d0fe","Tall spotted bell-shaped purple flowers.","A glove left by a forest fairy.",               "Seed","Rosette","Shoot","Spike","Bell Tower"),
-  plant("Snapdragon",     "Snapdragon",     "Antirrhinum majus",        "flower",  "Easy",     3,8,4,   "uncommon","flower-stem","#1a4a1a","#f97316","#1a4a1a","#f97316","#fed7aa","Dense spike of lipped blooms that snap open.","Even flowers like to play.",                  "Seed","Rosette","Shoot","Budded","Dragon Snap"),
+  plant("Delphinium",     "Delphinium",     "Delphinium elatum",        "flower",  "Hard",     6,20,8,  "rare",    "flower-rose","#1a4a1a","#4060cc","#1a4a1a","#4060cc","#bfdbfe","Towering blue spires of florets.","The sky reached down and grew flowers.",        "Seed","Rosette","Shoot","Spike","Blue Tower"),
+  plant("Foxglove",       "Foxglove",       "Digitalis purpurea",       "flower",  "Medium",   4,12,5,  "uncommon","flower-rose","#1a4a1a","#c060c0","#1a4a1a","#c060c0","#f5d0fe","Tall spotted bell-shaped purple flowers.","A glove left by a forest fairy.",               "Seed","Rosette","Shoot","Spike","Bell Tower"),
+  plant("Snapdragon",     "Snapdragon",     "Antirrhinum majus",        "flower",  "Easy",     3,8,4,   "uncommon","flower-rose","#1a4a1a","#f97316","#1a4a1a","#f97316","#fed7aa","Dense spike of lipped blooms that snap open.","Even flowers like to play.",                  "Seed","Rosette","Shoot","Budded","Dragon Snap"),
   plant("Poppy",          "Poppy",          "Papaver rhoeas",           "flower",  "Easy",     3,8,4,   "uncommon","flower-round","#1a4a1a","#e84040","#1a4a1a","#e84040","#fda4af","Papery red petals on slender swaying stems.","Fragile and fierce — a cup of red silk.",       "Seed","Rosette","Stem","Bud","Silk Cup"),
 
   // ══ HERBS (15) ═══════════════════════════════════════════════════════════
@@ -248,40 +303,43 @@ const ALL_PLANTS: PlantDef[] = [
   plant("EnglishIvy",     "English Ivy",    "Hedera helix",             "vine",    "Easy",     3,5,3,   "common",  "vine",       "#1a4a1a","#2d6a2d","#1a3a1a","#ffd700","#bbf7d0","Three-lobed dark green leaves cling to everything.","Once it starts climbing, it forgets to stop.", "Seed","First Leaf","Trailing","Climbing","Dense"),
   plant("Bougainvillea",  "Bougainvillea",  "Bougainvillea spectabilis", "vine",   "Medium",   5,20,8,  "rare",    "vine",       "#1a4a1a","#e84085","#1a4a1a","#e84085","#fce7f3","Papery magenta bracts covering sprawling vines.","Not a flower — a declaration.",                "Seed","Shoot","Climbing","Blooming","Blazing"),
   plant("Wisteria",       "Wisteria",       "Wisteria sinensis",        "vine",    "Medium",   4,20,8,  "rare",    "vine",       "#1a4a1a","#9060c0","#1a4a1a","#9060c0","#e9d5ff","Cascading purple racemes on woody vines.","It takes years to bloom, and you wait willingly.","Seedling","Twining","Leafy","Raceme","Cascade"),
-  plant("Clematis",       "Clematis",       "Clematis armandii",        "vine",    "Medium",   4,15,6,  "rare",    "vine",       "#1a4a1a","#c084fc","#1a4a1a","#c084fc","#e9d5ff","Star-shaped clematis flowers on climbing stems.","A purple star that chose a fence as its galaxy.","Seedling","Twining","Leafy","Star Bud","Purple Star"),
-  plant("MorningGlory",   "Morning Glory",  "Ipomoea purpurea",         "vine",    "Easy",     3,5,3,   "common",  "vine",       "#1a4a1a","#6080dd","#1a4a1a","#6080dd","#bfdbfe","Heart-shaped leaves with trumpet morning blooms.","Open at dawn, closed by afternoon — make it count.","Seed","Shoot","Twining","Budding","Blue Trumpet"),
-  plant("Passionflower",  "Passionflower",  "Passiflora incarnata",     "vine",    "Medium",   4,15,6,  "rare",    "vine",       "#1a4a1a","#8060aa","#1a4a1a","#8060aa","#e9d5ff","Intricate alien-like purple-and-white flowers.","Complexity beyond what a garden deserves.",    "Seed","Shoot","Tendrils","Budding","Crown Bloom"),
-  plant("SweetPea",       "Sweet Pea",      "Lathyrus odoratus",        "vine",    "Easy",     3,8,4,   "uncommon","vine",       "#1a4a1a","#ff8aad","#1a4a1a","#ff8aad","#fce7f3","Delicate pink and purple butterfly-shaped blooms.","Butterflies made of flower.",                 "Seed","Tendril","Climbing","Budding","Butterfly"),
-  plant("BlackEyedSusan", "Black-Eyed Susan Vine","Thunbergia alata",   "vine",    "Easy",     3,8,4,   "uncommon","vine",       "#1a4a1a","#f5c500","#1a4a1a","#f5c500","#fef3c7","Orange-yellow petals with a dark eye on climbing vines.","A hundred sunny eyes watching the garden.",  "Seed","Tendrils","Climbing","Budding","Golden Eye"),
-  plant("StringOfPearls", "String of Pearls","Senecio rowleyanus",      "vine",    "Medium",   3,15,6,  "rare",    "vine",       "#5a8a5a","#3a6a3a","#1a3a1a","#ffffff","#bbf7d0","Trailing strings of perfect round bead-leaves.","Beads of water kept forever in a living necklace.","Seedling","String","Pearling","Long Trail","Cascading"),
-  plant("StringOfHearts", "String of Hearts","Ceropegia woodii",        "vine",    "Easy",     3,10,5,  "uncommon","vine",       "#9a7aaa","#7a5a8a","#1a3a1a","#c084fc","#f5d0fe","Delicate purple-mottled heart leaves on long strings.","Love is patient and trailing.",               "Seed","First Heart","String","Trailing","Heart Rain"),
+  plant("PassionFlower",  "Passion Flower", "Passiflora caerulea",      "vine",    "Medium",   4,15,6,  "rare",    "vine",       "#1a4a1a","#6040a0","#1a4a1a","#6040a0","#e9d5ff","Exotic fringed flowers on climbing vines.","A medieval vision of heaven, growing wild.",   "Seed","Tendril","Climbing","Budding","Crown Bloom"),
+  plant("Sweet Pea",      "Sweet Pea",      "Lathyrus odoratus",        "vine",    "Easy",     3,10,4,  "uncommon","vine",       "#1a4a1a","#ff8aad","#1a4a1a","#ff8aad","#fce7f3","Delicately scented butterfly-shaped blooms.","The scent of an English summer, concentrated.", "Seed","Tendril","Climbing","Budding","Butterfly"),
+  plant("Clematis",       "Clematis",       "Clematis viticella",       "vine",    "Medium",   4,15,6,  "rare",    "vine",       "#1a4a1a","#8060c0","#1a4a1a","#8060c0","#e9d5ff","Star-shaped purple-blue flowers on climbing stems.","The queen of climbers — and she knows it.",    "Seed","Twining","Climbing","Budding","Star Bloom"),
+  plant("HoneyGold",      "Honeysuckle",    "Lonicera japonica",        "vine",    "Easy",     3,10,4,  "uncommon","vine",       "#1a4a1a","#ffd700","#1a4a1a","#ffd700","#fef3c7","Tubular gold and white flowers on vigorous vines.","The trumpet the bees answer.",                 "Seed","Shoot","Climbing","Budding","Trumpet"),
+  plant("Virginia",       "Virginia Creeper","Parthenocissus quinquefolia","vine",  "Easy",     2,8,4,   "uncommon","vine",       "#1a4a1a","#e84040","#1a4a1a","#e84040","#fda4af","Five-lobed leaves turning scarlet in autumn.","The wall that chose its own wallpaper.",        "Seed","Tendril","Climbing","Leafy","Scarlet"),
+  plant("Moonflower",     "Moonflower",     "Ipomoea alba",             "vine",    "Easy",     3,12,5,  "uncommon","vine",       "#1a4a1a","#ffffff","#1a4a1a","#ffffff","#f0fdf4","Large white flowers that open at dusk.","The night-shift bloomer — patient until dark.",  "Seed","Climbing","Leafy","Budding","Moon Bloom"),
+  plant("TrumpetVine",    "Trumpet Vine",   "Campsis radicans",         "vine",    "Easy",     3,10,4,  "uncommon","vine",       "#1a4a1a","#f97316","#1a4a1a","#f97316","#fed7aa","Flared orange trumpet blooms on vigorous vines.","Every hummingbird knows this address.",         "Seed","Shoot","Climbing","Budding","Orange Trumpet"),
 
-  // ══ TREES & BONSAI (10) ══════════════════════════════════════════════════
-  plant("BonsaiOak",      "Bonsai Oak",     "Quercus petraea",          "tree",    "Hard",     6,30,12, "legendary","tree",      "#2d5a1a","#3a7a2a","#5a3a1a","#ffd700","#d9f99d","Miniature oak with gnarled dignified form.","Centuries compressed into something holdable.",  "Seed","Sapling","Branching","Gnarled","Ancient"),
-  plant("CherryBlossom",  "Cherry Blossom", "Prunus serrulata",         "tree",    "Hard",     6,30,12, "legendary","tree",      "#1a3a1a","#ffc8d8","#5a3a1a","#ffc8d8","#fce7f3","Clouds of pink blossoms in early spring.","Bloom, fall, return — beauty is cyclical.",      "Seed","Sapling","Budding","Blossoming","Cloud Bloom"),
-  plant("MoneyTree",      "Money Tree",     "Pachira aquatica",         "tree",    "Easy",     3,20,8,  "rare",    "tree",       "#1a5a1a","#2d7a2d","#5a3a1a","#ffd700","#bbf7d0","Braided trunk with five-fingered glossy leaves.","Wealth that grows at its own pace.",           "Seedling","Braiding","Leafy","Spreading","Lush Canopy"),
-  plant("FiddleLeafFig",  "Fiddle Leaf Fig","Ficus lyrata",             "tree",    "Hard",     7,25,10, "legendary","tree",      "#1a3a0a","#2d5a1a","#3a2a0a","#ffd700","#86efac","Enormous violin-shaped glossy dark leaves.","The most dramatic houseplant you'll ever love.",  "Seedling","First Leaf","Growing","Tall","Canopy"),
-  plant("WeepingFig",     "Weeping Fig",    "Ficus benjamina",          "tree",    "Medium",   5,20,8,  "rare",    "tree",       "#1a3a0a","#2d5a1a","#3a2a0a","#ffd700","#bbf7d0","Graceful arching stems with small glossy leaves.","It drops leaves when it's unhappy — honest.",   "Seedling","Sapling","Arching","Weeping","Canopy"),
-  plant("UmbrellaTree",   "Umbrella Tree",  "Schefflera actinophylla",  "tree",    "Easy",     3,15,6,  "rare",    "tree",       "#1a5a1a","#2d7a2d","#3a2a0a","#ff4444","#bbf7d0","Palmate leaves radiating like umbrella spokes.","Protection in every spreading leaf.",          "Seedling","First Leaf","Branching","Canopy","Spreading"),
-  plant("LuckyBamboo",    "Lucky Bamboo",   "Dracaena sanderiana",      "tree",    "Very Easy",2,10,4,  "uncommon","sword",      "#4a8a3a","#2a6a1a","#2a6a1a","#ffd700","#d9f99d","Segmented stems tied in lucky arrangements.","Fortune grows in three, seven, or twenty-one.",  "Shoot","First Node","Two Stalks","Arrangement","Lucky Tower"),
-  plant("NorfolkPine",    "Norfolk Pine",   "Araucaria heterophylla",   "tree",    "Medium",   4,20,8,  "rare",    "tree",       "#1a4a1a","#2d6a2d","#3a2a0a","#ffd700","#bbf7d0","Symmetrical whorled tiers of soft needle branches.","Architecture from the southern hemisphere.",   "Seed","First Tier","Two Tiers","Three Tiers","Full Pyramid"),
-  plant("OliveBonsai",    "Olive Bonsai",   "Olea europaea",            "tree",    "Hard",     5,30,10, "legendary","tree",      "#8a9a6a","#6a7a4a","#5a3a1a","#ffd700","#fef3c7","Gnarled silver-green bonsai with tiny fruit.","Peace pressed into a palm-sized ancient tree.",  "Seed","Sapling","Gnarled","Silver-Leafed","Fruiting"),
-  plant("JadePlant",      "Jade Plant",     "Crassula ovata",           "tree",    "Easy",     2,10,4,  "uncommon","tree",       "#2d6a2d","#4a8a4a","#4a3a1a","#ffc8d8","#bbf7d0","Jade-green oval leaves on a succulent trunk.","A small tree for a patient gardener.",          "Seedling","Woody","Branching","Thick Trunk","Star Bloom"),
+  // ══ TREES & SHRUBS (10) ══════════════════════════════════════════════════
+  plant("FidleafFig",     "Fiddle-leaf Fig","Ficus lyrata",             "tree",    "Hard",     6,20,8,  "rare",    "broad-leaf",  "#1a3a0a","#0f250a","#3a2a1a","#ffd700","#86efac","Giant violin-shaped glossy leaves on a tree trunk.","Dramatic as an opera, demanding as a diva.",  "Seedling","Leaf Pair","Branching","Canopy","Grand"),
+  plant("OliveTree",      "Olive Tree",     "Olea europaea",            "tree",    "Easy",     3,20,8,  "uncommon","tree",       "#8a9a6a","#6a7a4a","#5a3a1a","#ffd700","#d9f99d","Silver-green narrow leaves on gnarled branches.","Ancient witness to every Mediterranean summer.","Seedling","Sapling","Branching","Mature","Fruiting"),
+  plant("LemonTree",      "Lemon Tree",     "Citrus limon",             "tree",    "Medium",   4,20,8,  "rare",    "shrub",      "#4a8a2a","#2a6a0a","#5a3a1a","#ffd700","#fef3c7","Glossy leaves with fragrant white flowers and yellow fruit.","Sunshine concentrated into a fruit.",       "Seed","Sapling","Leafy","Flowering","Fruiting"),
+  plant("CherryBlossom",  "Cherry Blossom", "Prunus serrulata",         "tree",    "Medium",   5,25,10, "rare",    "tree",       "#2d5a1a","#fda4af","#5a3a1a","#fda4af","#fce7f3","Clouds of pink blossoms on bare spring branches.","Twelve days of impossible beauty.",           "Seed","Sapling","Leafy","Budding","Pink Cloud"),
+  plant("JapaneseMaple",  "Japanese Maple", "Acer palmatum",            "tree",    "Medium",   4,20,8,  "rare",    "tree",       "#8a2020","#aa3030","#5a3a1a","#fda4af","#fda4af","Finely cut crimson leaves on graceful branches.","Autumn captured in a living sculpture.",        "Seed","Sapling","Leafing","Spreading","Crimson"),
+  plant("BonsaiPine",     "Bonsai Pine",    "Pinus thunbergii",         "tree",    "Hard",     3,30,12, "legendary","tree",      "#2d5a2d","#4a8a4a","#5a3a1a","#ffd700","#d9f99d","Miniature pine shaped by decades of patience.","A forest condensed into a single soul.",        "Seedling","Sapling","Training","Wired","Masterwork"),
+  plant("BambooPlant",    "Lucky Bamboo",   "Dracaena sanderiana",      "tree",    "Very Easy",2,8,4,   "uncommon","tree",       "#5aaa5a","#3a8a3a","#4a8a2a","#ffd700","#d9f99d","Twisted green stalks grown in water.","Luck arrives on the current, carried by green.","Cutting","Single","Spiral","Multi-Stalk","Tower"),
+  plant("FigTree",        "Common Fig",     "Ficus carica",             "tree",    "Easy",     4,15,6,  "uncommon","tree",       "#4a7a2a","#2a5a0a","#5a3a1a","#c084fc","#d9f99d","Lobed grey-green leaves with sweet hidden fruit.","The fig keeps its sweetness inside, like wisdom.","Seed","Sapling","Leafy","Figgy","Ripe"),
+  plant("Eucalyptus",     "Eucalyptus",     "Eucalyptus globulus",      "tree",    "Easy",     4,15,6,  "uncommon","tree",       "#7a9a8a","#5a7a6a","#5a3a1a","#ffffff","#a7f3d0","Silver-blue aromatic leaves on a fast grower.","The forest fills with its scent before the rain.","Seedling","Sapling","Silver","Tall","Flowering"),
+  plant("CacaoTree",      "Cacao",          "Theobroma cacao",          "tree",    "Hard",     6,25,10, "rare",    "tree",       "#5a3a1a","#8a5a1a","#5a2a0a","#ff8aad","#fde68a","Tropical tree with pink-flushed pod-bearing trunk.","From this tree came every chocolate dream.",   "Seed","Seedling","Leafy","Podding","Harvest"),
 
   // ══ AQUATIC (5) ══════════════════════════════════════════════════════════
-  plant("WaterLily",      "Water Lily",     "Nymphaea odorata",         "aquatic", "Medium",   4,15,6,  "rare",    "aquatic",    "#1a5a1a","#ff8aad","#1a5a1a","#ff8aad","#fce7f3","Floating round pads with pink bowl-shaped flowers.","The surface is just the beginning.",           "Seed","Seedling","Pad","Flowering","Full Bloom"),
-  plant("Lotus",          "Lotus",          "Nelumbo nucifera",         "aquatic", "Hard",     6,25,10, "legendary","aquatic",   "#1a5a1a","#ff8aad","#1a5a1a","#ff8aad","#fce7f3","Sacred pink blooms rising from muddy water.","From mud, something perfect always rises.",      "Seed","Seedling","Pad","Bud","Sacred Bloom"),
-  plant("WaterHyacinth",  "Water Hyacinth", "Eichhornia crassipes",     "aquatic", "Easy",     3,10,4,  "uncommon","aquatic",    "#1a4a1a","#9060aa","#1a4a1a","#9060aa","#e9d5ff","Free-floating with lavender flower spikes.","It carpets the water in purple.",               "Seed","Float","Rosette","Blooming","Purple Mat"),
-  plant("Papyrus",        "Papyrus",        "Cyperus papyrus",          "aquatic", "Medium",   4,15,6,  "rare",    "sword",      "#4a8a3a","#2a6a1a","#2a6a1a","#ffd700","#d9f99d","Tall triangular stems topped with feathery rays.","Civilizations were written on this plant.",     "Seed","Shoot","Stem","Clustered","Umbrella"),
-  plant("SacredLotus",    "Sacred Lotus",   "Nelumbo nucifera 'Alba'",  "aquatic", "Hard",     7,30,12, "legendary","aquatic",   "#1a5a1a","#ffffff","#1a5a1a","#ffffff","#f0fdf4","Pure white blooms rising above emerald pads.","White and perfect above the water's dark memory.",  "Seed","Seedling","Pad","Bud","White Nirvana"),
+  plant("WaterLily",      "Water Lily",     "Nymphaea alba",            "aquatic", "Medium",   4,20,8,  "rare",    "aquatic",    "#1a5a1a","#2d7a2d","#1a3a1a","#ffffff","#a7f3d0","Floating round leaves with ethereal white flowers.","Rooted in mud, blooming in sun.",              "Bulb","Pad","Floating","Budding","White Star"),
+  plant("Lotus",          "Lotus",          "Nelumbo nucifera",         "aquatic", "Hard",     5,25,10, "legendary","aquatic",   "#1a5a1a","#2d7a2d","#1a3a1a","#ff8aad","#fce7f3","Sacred pink blooms rising from muddy water.","Born from the dark, perfected in the light.",   "Seed","Pad","Rising","Bud","Sacred Bloom"),
+  plant("WaterHyacinth",  "Water Hyacinth", "Eichhornia crassipes",     "aquatic", "Easy",     3,10,5,  "uncommon","aquatic",    "#4a7a8a","#2a5a6a","#1a3a1a","#9060c0","#e9d5ff","Floating rosettes with purple flower spikes.","It outgrows every pond it enters.",            "Seed","Float","Rosette","Flowering","Purple Spike"),
+  plant("Papyrus",        "Papyrus",        "Cyperus papyrus",          "aquatic", "Easy",     3,12,5,  "uncommon","aquatic",    "#5aaa5a","#3a8a3a","#1a5a1a","#ffd700","#d9f99d","Umbrella-like clusters of thin stems in water.","Egypt wrote its history on this plant.",       "Rhizome","Stem","Cluster","Full","Umbrella"),
+  plant("Cattail",        "Cattail",        "Typha latifolia",          "aquatic", "Easy",     2,8,4,   "uncommon","sword",      "#5aaa5a","#3a8a3a","#5a3a1a","#c0a040","#d9f99d","Tall sword-like leaves with brown hot-dog spikes.","The torch that never burns.",                  "Rhizome","Shoot","Stem","Spiking","Brown Spike"),
 ];
 
-ALL_PLANTS.forEach(p => { PLANTS[p.id] = p; });
+// ─── Merge affinities into plant defs ────────────────────────────────────────
 
-// ─── Legacy helpers for compatibility ────────────────────────────────────────
+export const PLANTS: Record<string, PlantDef> = {};
 
-/** @deprecated use drawFromDeck */
-export const CARD_POOL: CardDef[] = Object.values(CARDS).slice(0, 20);
-export function drawCards(count: number): CardDef[] {
-  return drawFromDeck(INITIAL_DECK, count);
+for (const raw of ALL_PLANTS_RAW) {
+  const catDefault = CAT_DEFAULTS[raw.category];
+  const override = AFFINITY_OVERRIDES[raw.id] ?? {};
+  const likes: Suit[] = override.likes ?? catDefault.likes;
+  const dislikes: Suit[] = override.dislikes ?? catDefault.dislikes;
+  const darkPlant: boolean = override.dark ?? catDefault.dark ?? false;
+  PLANTS[raw.id] = { ...raw, likes, dislikes, darkPlant } as PlantDef;
 }
