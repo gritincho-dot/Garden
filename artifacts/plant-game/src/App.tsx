@@ -6,9 +6,7 @@ export default function App() {
   const [state, dispatch] = useReducer(gameReducer, initialGameState);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      dispatch({ type: "TICK" });
-    }, 1000);
+    const interval = setInterval(() => dispatch({ type: "TICK" }), 1000);
     return () => clearInterval(interval);
   }, []);
 

@@ -1,16 +1,20 @@
 export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
+export type Suit = "water" | "light" | "care" | "earth";
+export type CardTheme = "blue" | "green" | "orange" | "gold" | "brown" | "cyan" | "purple" | "terracotta";
 
 export interface CardDef {
   id: string;
   name: string;
   description: string;
   rarity: Rarity;
+  value: number;        // 1–8 for straight detection
+  suit: Suit;
   effects: {
     health?: number;
     growth?: number;
     happiness?: number;
   };
-  theme: "blue" | "green" | "orange" | "gold" | "brown" | "cyan" | "purple" | "terracotta";
+  theme: CardTheme;
   iconName: string;
 }
 
@@ -21,7 +25,7 @@ export interface PlantDef {
   name: string;
   description: string;
   difficulty: "Easy" | "Medium" | "Hard" | "Very Easy";
-  healthLossRate: number;  // health lost per 30 ticks
+  healthLossRate: number;
   seedCost: number;
   bloomReward: number;
 }
@@ -36,23 +40,47 @@ export interface ActivePlant {
   isDead: boolean;
   hasBloomed: boolean;
   justBloomed: boolean;
+  flashEffect?: boolean;
+}
+
+export type PokerHandType =
+  | "high-card"
+  | "pair"
+  | "two-pair"
+  | "three-of-a-kind"
+  | "straight"
+  | "flush"
+  | "full-house"
+  | "four-of-a-kind"
+  | "straight-flush";
+
+export interface HandResult {
+  type: PokerHandType;
+  label: string;
+  tagline: string;
+  targetAll: boolean;
+  color: string;
 }
 
 export interface GameState {
   slots: (ActivePlant | null)[];
-  hand: CardDef[];
-  deck: CardDef[];
-  discard: CardDef[];
+  hand: CardDef[];           // always 10 cards
+  selectedIndices: number[]; // which card indices are selected
+  focusedSlot: number | null;
+  detectedHand: HandResult | null;
   seeds: number;
   totalBlooms: number;
   tickCount: number;
-  selectedSlot: number | null;
+  lastPlayedHand: HandResult | null;
+  animatingCards: number[];   // indices leaving (for exit animation trigger)
 }
 
 export type GameAction =
   | { type: "PLANT_SEED"; slotIndex: number; plantType: PlantType }
-  | { type: "PLAY_CARD"; slotIndex: number; cardIndex: number }
+  | { type: "TOGGLE_CARD"; index: number }
+  | { type: "PLAY_HAND" }
   | { type: "TICK" }
-  | { type: "SELECT_SLOT"; slotIndex: number | null }
+  | { type: "FOCUS_SLOT"; slotIndex: number | null }
   | { type: "REMOVE_PLANT"; slotIndex: number }
-  | { type: "CLEAR_BLOOMED"; slotIndex: number };
+  | { type: "CLEAR_FLASH" }
+  | { type: "CLEAR_LAST_HAND" };

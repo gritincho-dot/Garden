@@ -2,95 +2,81 @@ import { CardDef } from "@/lib/game-types";
 import { Droplet, Sprout, Scissors, Sun, Leaf, Cloud, MessageCircle, Package } from "lucide-react";
 
 const THEME = {
-  blue:       { bg: "from-blue-900 to-blue-950",   border: "border-blue-600",   icon: Droplet,       glow: "shadow-blue-700/40" },
-  green:      { bg: "from-green-900 to-green-950",  border: "border-green-600",  icon: Sprout,        glow: "shadow-green-700/40" },
-  orange:     { bg: "from-orange-900 to-orange-950",border: "border-orange-600", icon: Scissors,      glow: "shadow-orange-700/40" },
-  gold:       { bg: "from-yellow-800 to-yellow-950",border: "border-yellow-500", icon: Sun,           glow: "shadow-yellow-600/40" },
-  brown:      { bg: "from-amber-900 to-amber-950",  border: "border-amber-700",  icon: Leaf,          glow: "shadow-amber-700/40" },
-  cyan:       { bg: "from-cyan-900 to-cyan-950",    border: "border-cyan-600",   icon: Cloud,         glow: "shadow-cyan-700/40" },
-  purple:     { bg: "from-purple-900 to-purple-950",border: "border-purple-600", icon: MessageCircle, glow: "shadow-purple-700/40" },
-  terracotta: { bg: "from-rose-900 to-rose-950",    border: "border-rose-600",   icon: Package,       glow: "shadow-rose-700/40" },
+  blue:       { grad: "from-blue-600 to-blue-900",    border: "border-blue-500",   selBorder: "border-blue-300",   icon: Droplet,       glow: "#3b82f6" },
+  green:      { grad: "from-green-600 to-green-900",   border: "border-green-500",  selBorder: "border-green-300",  icon: Sprout,        glow: "#22c55e" },
+  orange:     { grad: "from-orange-600 to-orange-900", border: "border-orange-500", selBorder: "border-orange-300", icon: Scissors,      glow: "#f97316" },
+  gold:       { grad: "from-yellow-500 to-yellow-800", border: "border-yellow-400", selBorder: "border-yellow-200", icon: Sun,           glow: "#eab308" },
+  brown:      { grad: "from-amber-700 to-amber-950",   border: "border-amber-600",  selBorder: "border-amber-300",  icon: Leaf,          glow: "#d97706" },
+  cyan:       { grad: "from-cyan-600 to-cyan-900",     border: "border-cyan-500",   selBorder: "border-cyan-300",   icon: Cloud,         glow: "#06b6d4" },
+  purple:     { grad: "from-purple-600 to-purple-900", border: "border-purple-500", selBorder: "border-purple-300", icon: MessageCircle, glow: "#a855f7" },
+  terracotta: { grad: "from-rose-600 to-rose-900",     border: "border-rose-500",   selBorder: "border-rose-300",   icon: Package,       glow: "#f43f5e" },
 } as const;
 
 const RARITY_DOT: Record<CardDef["rarity"], string> = {
-  common:    "bg-gray-400",
-  uncommon:  "bg-green-400",
-  rare:      "bg-blue-400",
-  epic:      "bg-purple-400",
-  legendary: "bg-yellow-400",
-};
-
-const RARITY_RING: Record<CardDef["rarity"], string> = {
-  common:    "ring-gray-600/40",
-  uncommon:  "ring-green-500/50",
-  rare:      "ring-blue-500/60",
-  epic:      "ring-purple-500/60",
-  legendary: "ring-yellow-500/70",
+  common: "bg-gray-400", uncommon: "bg-green-400", rare: "bg-blue-400",
+  epic: "bg-purple-400", legendary: "bg-yellow-400",
 };
 
 interface GameCardProps {
   card: CardDef;
-  onPlay?: () => void;
-  compact?: boolean;
+  selected?: boolean;
+  onToggle?: () => void;
 }
 
-export function GameCard({ card, onPlay, compact }: GameCardProps) {
+export function GameCard({ card, selected, onToggle }: GameCardProps) {
   const t = THEME[card.theme];
   const Icon = t.icon;
-
-  if (compact) {
-    return (
-      <button
-        data-testid={`card-compact-${card.id}`}
-        onClick={onPlay}
-        className={`
-          relative flex flex-col items-center justify-center
-          w-16 h-22 rounded-xl border-2 ${t.border}
-          bg-gradient-to-b ${t.bg}
-          shadow-lg ${t.glow}
-          ring-2 ${RARITY_RING[card.rarity]}
-          active:scale-95 transition-transform
-          card-shine
-        `}
-        style={{ height: "88px" }}
-      >
-        <div className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${RARITY_DOT[card.rarity]}`} />
-        <Icon className="w-6 h-6 text-white/90 mb-1" />
-        <span className="text-[10px] font-semibold text-white/80 text-center leading-tight px-1">
-          {card.name}
-        </span>
-      </button>
-    );
-  }
 
   return (
     <button
       data-testid={`card-${card.id}`}
-      onClick={onPlay}
+      onClick={onToggle}
       className={`
-        relative flex flex-col items-start
-        w-full rounded-2xl border-2 ${t.border}
-        bg-gradient-to-br ${t.bg}
-        shadow-lg ${t.glow}
-        ring-1 ${RARITY_RING[card.rarity]}
-        p-3 gap-2
-        active:scale-[0.97] transition-transform
-        card-shine
+        relative flex-shrink-0 flex flex-col items-center justify-between
+        w-[70px] rounded-xl border-2 overflow-hidden
+        transition-all duration-150
+        active:scale-95
+        ${selected ? `${t.selBorder} scale-105` : t.border}
       `}
+      style={{
+        height: 96,
+        background: `linear-gradient(160deg, var(--tw-gradient-from), var(--tw-gradient-to))`,
+        boxShadow: selected
+          ? `0 0 0 2px ${t.glow}, 0 0 18px ${t.glow}66, 0 4px 12px rgba(0,0,0,0.5)`
+          : "0 2px 8px rgba(0,0,0,0.4)",
+        transform: selected ? "translateY(-10px) scale(1.08)" : undefined,
+      }}
     >
-      <div className="flex items-center justify-between w-full">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
-            <Icon className="w-5 h-5 text-white" />
-          </div>
-          <span className="text-sm font-bold text-white">{card.name}</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <div className={`w-2 h-2 rounded-full ${RARITY_DOT[card.rarity]}`} />
-          <span className="text-[10px] text-white/50 capitalize">{card.rarity}</span>
-        </div>
+      {/* Gradient overlay for depth */}
+      <div
+        className="absolute inset-0 opacity-100"
+        style={{
+          background: `linear-gradient(160deg, ${t.glow}55 0%, transparent 55%, rgba(0,0,0,0.3) 100%)`
+        }}
+      />
+
+      {/* Rarity dot */}
+      <div className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full z-10 ${RARITY_DOT[card.rarity]}`} />
+
+      {/* Selected checkmark shimmer */}
+      {selected && (
+        <div
+          className="absolute inset-0 rounded-xl pointer-events-none z-20"
+          style={{ background: `linear-gradient(135deg, transparent 60%, ${t.glow}33 100%)` }}
+        />
+      )}
+
+      {/* Icon */}
+      <div className="relative z-10 flex items-center justify-center mt-3">
+        <Icon className="w-7 h-7 text-white drop-shadow" />
       </div>
-      <p className="text-xs text-white/65 leading-snug">{card.description}</p>
+
+      {/* Name */}
+      <div className="relative z-10 pb-2 px-1 text-center">
+        <span className="text-[10px] font-bold text-white/90 leading-tight block">
+          {card.name}
+        </span>
+      </div>
     </button>
   );
 }
