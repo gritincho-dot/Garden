@@ -1,9 +1,25 @@
 export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 export type Suit = "water" | "light" | "care" | "earth";
-export type CardTheme = "blue" | "green" | "orange" | "gold" | "brown" | "cyan" | "purple" | "terracotta";
+export type CardTheme =
+  | "blue" | "green" | "orange" | "gold" | "brown" | "cyan"
+  | "purple" | "terracotta" | "teal" | "pink" | "lime" | "amber"
+  | "indigo" | "rose" | "emerald" | "slate" | "violet";
 export type PlantRarity = "common" | "uncommon" | "rare" | "legendary";
 export type Weather = "none" | "rain" | "sunshine" | "frost" | "storm" | "moonlight";
 export type PlantVisualState = "normal" | "wet" | "frozen" | "burned" | "glowing";
+export type PlantCategory = "succulent" | "cactus" | "tropical" | "flower" | "herb" | "fern" | "vine" | "tree" | "aquatic";
+export type SvgFamily =
+  | "rosette" | "cactus-tall" | "cactus-barrel" | "broad-leaf"
+  | "sword" | "flower-rose" | "flower-round" | "orchid"
+  | "vine" | "fern" | "tree" | "shrub" | "aquatic";
+
+export interface PlantColorPalette {
+  leaf: string;
+  leaf2: string;
+  stem: string;
+  flower: string;
+  accent: string;
+}
 
 export interface CardDef {
   id: string;
@@ -19,26 +35,29 @@ export interface CardDef {
   };
   theme: CardTheme;
   iconName: string;
+  shopCost: number;
 }
 
-export type PlantType = "Succulent" | "Rose" | "Monstera" | "Orchid" | "Cactus" | "Sunflower";
-
 export interface PlantDef {
-  id: PlantType;
+  id: string;
   name: string;
+  scientificName: string;
   description: string;
-  difficulty: "Easy" | "Medium" | "Hard" | "Very Easy";
+  category: PlantCategory;
+  difficulty: "Very Easy" | "Easy" | "Medium" | "Hard";
   healthLossRate: number;
-  seedCost: number;
+  shopCost: number;
   bloomReward: number;
   rarity: PlantRarity;
   flavorText: string;
   stageNames: [string, string, string, string, string];
+  svgFamily: SvgFamily;
+  palette: PlantColorPalette;
 }
 
 export interface ActivePlant {
   instanceId: string;
-  type: PlantType;
+  type: string;
   stage: 1 | 2 | 3 | 4 | 5;
   health: number;
   growth: number;
@@ -68,7 +87,9 @@ export interface GameState {
   selectedIndices: number[];
   focusedSlot: number | null;
   detectedHand: HandResult | null;
-  seeds: number;
+  gold: number;
+  seedInventory: Record<string, number>;
+  deckPool: string[];
   totalBlooms: number;
   tickCount: number;
   lastPlayedHand: HandResult | null;
@@ -78,11 +99,13 @@ export interface GameState {
 }
 
 export type GameAction =
-  | { type: "PLANT_SEED"; slotIndex: number; plantType: PlantType }
+  | { type: "PLANT_SEED"; slotIndex: number; plantType: string }
   | { type: "TOGGLE_CARD"; index: number }
   | { type: "PLAY_HAND" }
   | { type: "TICK" }
   | { type: "FOCUS_SLOT"; slotIndex: number | null }
   | { type: "REMOVE_PLANT"; slotIndex: number }
   | { type: "CLEAR_FLASH" }
-  | { type: "CLEAR_LAST_HAND" };
+  | { type: "CLEAR_LAST_HAND" }
+  | { type: "BUY_CARD"; cardId: string; replaceIndex: number }
+  | { type: "BUY_SEED"; plantId: string; quantity: number };

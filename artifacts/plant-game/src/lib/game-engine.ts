@@ -1,9 +1,9 @@
 import { GameState, GameAction, ActivePlant, Weather } from "./game-types";
-import { drawCards, PLANTS } from "./game-data";
+import { drawFromDeck, PLANTS, CARDS, INITIAL_DECK } from "./game-data";
 import { detectHand } from "./poker";
 
 const MAX_STAT = 100;
-const HAND_SIZE = 10;
+const HAND_SIZE = 7;
 const HEALTH_LOSS_EVERY = 30;
 const AUTO_GROWTH_EVERY = 5;
 const WEATHER_DURATION = 60;
@@ -16,8 +16,8 @@ function applyGrowth(plant: ActivePlant, delta: number): ActivePlant {
   if (plant.isDead || plant.hasBloomed) return plant;
   let growth = plant.growth + delta;
   let stage = plant.stage;
-  let hasBloomed: boolean = plant.hasBloomed;
-  let justBloomed: boolean = false;
+  let hasBloomed = plant.hasBloomed;
+  let justBloomed = false;
 
   if (growth >= MAX_STAT && stage < 5) {
     growth -= MAX_STAT;
@@ -42,13 +42,23 @@ function advanceStage(plant: ActivePlant): ActivePlant {
   return applyGrowth(plant, MAX_STAT - plant.growth);
 }
 
+const STARTER_INVENTORY: Record<string, number> = {
+  Succulent: 3,
+  Cactus: 2,
+  AloeVera: 1,
+  Basil: 1,
+  Mint: 1,
+};
+
 export const initialGameState: GameState = {
   slots: [null, null, null],
-  hand: drawCards(HAND_SIZE),
+  hand: drawFromDeck(INITIAL_DECK, HAND_SIZE),
   selectedIndices: [],
   focusedSlot: null,
   detectedHand: null,
-  seeds: 3,
+  gold: 50,
+  seedInventory: { ...STARTER_INVENTORY },
+  deckPool: [...INITIAL_DECK],
   totalBlooms: 0,
   tickCount: 0,
   lastPlayedHand: null,
@@ -62,7 +72,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case "PLANT_SEED": {
       const def = PLANTS[action.plantType];
-      if (!def || state.seeds < def.seedCost || state.slots[action.slotIndex] !== null) return state;
+      if (!def || state.slots[action.slotIndex] !== null) return state;
+      const qty = state.seedInventory[action.plantType] ?? 0;
+      if (qty <= 0) return state;
       const newPlant: ActivePlant = {
         instanceId: Math.random().toString(36).slice(2, 9),
         type: action.plantType, stage: 1, health: 60, growth: 0, happiness: 50,
@@ -70,7 +82,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
       const newSlots = [...state.slots];
       newSlots[action.slotIndex] = newPlant;
-      return { ...state, slots: newSlots, seeds: state.seeds - def.seedCost, focusedSlot: action.slotIndex };
+      const newInventory = { ...state.seedInventory, [action.plantType]: qty - 1 };
+      return { ...state, slots: newSlots, seedInventory: newInventory, focusedSlot: action.slotIndex };
     }
 
     case "TOGGLE_CARD": {
@@ -93,7 +106,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const { h, g, hp, stageAdvance } = computeEffect(hand.type, selectedCards);
 
       let newSlots = [...state.slots];
-      let seedsGained = 0;
+      let goldGained = 0;
       let bloomCount = 0;
 
       const applyToPlant = (plant: ActivePlant): ActivePlant => {
@@ -101,7 +114,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         let p = applyStats(plant, h, g, hp);
         if (stageAdvance) p = advanceStage(p);
         p = { ...p, flashEffect: true };
-        if (p.justBloomed) { seedsGained += PLANTS[plant.type].bloomReward; bloomCount++; }
+        if (p.justBloomed) { goldGained += PLANTS[plant.type]?.bloomReward ?? 3; bloomCount++; }
         return p;
       };
 
@@ -113,10 +126,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
 
       const newHand = [...state.hand];
-      const replacements = drawCards(state.selectedIndices.length);
+      const replacements = drawFromDeck(state.deckPool, state.selectedIndices.length);
       state.selectedIndices.forEach((idx, i) => { newHand[idx] = replacements[i]; });
 
-      // Weather trigger
       const newWeather = hand.weatherTrigger ?? state.weather;
       const newWeatherTicks = hand.weatherTrigger ? WEATHER_DURATION : state.weatherTicksLeft;
 
@@ -128,7 +140,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         detectedHand: null,
         lastPlayedHand: hand,
         animatingCards: [...state.selectedIndices],
-        seeds: state.seeds + seedsGained,
+        gold: state.gold + goldGained,
         totalBlooms: state.totalBlooms + bloomCount,
         weather: newWeather,
         weatherTicksLeft: newWeatherTicks,
@@ -138,11 +150,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case "TICK": {
       const newTick = state.tickCount + 1;
       let newSlots = [...state.slots];
-      let seedsGained = 0;
+      let goldGained = 0;
       let bloomCount = 0;
       const weather = state.weather;
 
-      // Tick weather down
       const newWeatherTicks = Math.max(0, state.weatherTicksLeft - 1);
       const newWeather: Weather = newWeatherTicks === 0 ? "none" : weather;
 
@@ -150,23 +161,23 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         if (!plant || plant.isDead || plant.hasBloomed) return plant;
         let updated = { ...plant, justBloomed: false };
 
-        // Health loss (frost pauses it)
         if (weather !== "frost" && newTick % HEALTH_LOSS_EVERY === 0) {
-          const loss = PLANTS[plant.type].healthLossRate;
+          const loss = PLANTS[plant.type]?.healthLossRate ?? 3;
           updated.health = Math.max(0, updated.health - loss);
           if (updated.health === 0) { updated.isDead = true; return updated; }
         }
 
-        // Auto-growth
         if (newTick % AUTO_GROWTH_EVERY === 0) {
           const growthBonus =
             weather === "sunshine" ? 2 :
             weather === "storm"    ? 3 : 1;
           updated = applyGrowth(updated, growthBonus);
-          if (updated.justBloomed) { seedsGained += PLANTS[plant.type].bloomReward; bloomCount++; }
+          if (updated.justBloomed) {
+            goldGained += PLANTS[plant.type]?.bloomReward ?? 3;
+            bloomCount++;
+          }
         }
 
-        // Rain health bonus
         if (weather === "rain" && newTick % 15 === 0) {
           updated.health = clamp(updated.health + 3);
         }
@@ -180,7 +191,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         slots: newSlots,
         weather: newWeather,
         weatherTicksLeft: newWeatherTicks,
-        seeds: state.seeds + seedsGained,
+        gold: state.gold + goldGained,
         totalBlooms: state.totalBlooms + bloomCount,
       };
     }
@@ -199,6 +210,32 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case "CLEAR_LAST_HAND":
       return { ...state, lastPlayedHand: null };
+
+    case "BUY_CARD": {
+      const cardDef = CARDS[action.cardId];
+      if (!cardDef) return state;
+      if (state.gold < cardDef.shopCost) return state;
+      if (action.replaceIndex < 0 || action.replaceIndex >= state.deckPool.length) return state;
+      const newDeck = [...state.deckPool];
+      newDeck[action.replaceIndex] = action.cardId;
+      const newHand = state.hand.map(c =>
+        c.id === state.deckPool[action.replaceIndex] ? cardDef : c
+      );
+      return { ...state, gold: state.gold - cardDef.shopCost, deckPool: newDeck, hand: newHand };
+    }
+
+    case "BUY_SEED": {
+      const plantDef = PLANTS[action.plantId];
+      if (!plantDef) return state;
+      const totalCost = plantDef.shopCost * action.quantity;
+      if (state.gold < totalCost) return state;
+      const current = state.seedInventory[action.plantId] ?? 0;
+      return {
+        ...state,
+        gold: state.gold - totalCost,
+        seedInventory: { ...state.seedInventory, [action.plantId]: current + action.quantity },
+      };
+    }
 
     default:
       return state;
