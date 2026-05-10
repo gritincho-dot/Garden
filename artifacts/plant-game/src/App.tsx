@@ -1,18 +1,20 @@
-import { useReducer } from "react";
+import { useReducer, useEffect } from "react";
 import { gameReducer, initialGameState } from "@/lib/game-engine";
-import { GameScreen } from "./components/GameScreen";
-import { StartScreen } from "./components/StartScreen";
+import { Tabletop } from "./components/Tabletop";
 
 export default function App() {
   const [state, dispatch] = useReducer(gameReducer, initialGameState);
 
-  if (state.gameStatus === "start") {
-    return <StartScreen onStart={(type) => dispatch({ type: "START_GAME", plantType: type })} />;
-  }
+  useEffect(() => {
+    const interval = setInterval(() => {
+      dispatch({ type: "TICK" });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   return (
-    <div className="min-h-screen w-full bg-background text-foreground overflow-hidden font-sans">
-      <GameScreen state={state} dispatch={dispatch} />
+    <div className="fixed inset-0 overflow-hidden select-none" data-testid="app-root">
+      <Tabletop state={state} dispatch={dispatch} />
     </div>
   );
 }

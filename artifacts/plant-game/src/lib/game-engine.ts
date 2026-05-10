@@ -1,182 +1,221 @@
-import { GameState, GameAction, ActivePlant, PlantType, CardDef } from "./game-types";
+import { GameState, GameAction, ActivePlant, PlantType } from "./game-types";
 import { BASE_DECK, PLANTS } from "./game-data";
 
-const MAX_STATS = 100;
+const MAX_STAT = 100;
 const HAND_SIZE = 5;
+const AUTO_DRAW_EVERY = 8;    // ticks between auto-draws
+const HEALTH_LOSS_EVERY = 30; // ticks between health loss
+const AUTO_GROWTH_EVERY = 5;  // ticks between auto-growth (+1)
 
-function shuffle<T>(array: T[]): T[] {
-  const newArray = [...array];
-  for (let i = newArray.length - 1; i > 0; i--) {
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+    [a[i], a[j]] = [a[j], a[i]];
   }
-  return newArray;
+  return a;
 }
 
+function drawOne(deck: typeof BASE_DECK, discard: typeof BASE_DECK) {
+  let d = [...deck];
+  let disc = [...discard];
+  if (d.length === 0) {
+    if (disc.length === 0) return { card: null, deck: d, discard: disc };
+    d = shuffle(disc);
+    disc = [];
+  }
+  const card = d.pop()!;
+  return { card, deck: d, discard: disc };
+}
+
+function clamp(v: number, min = 0, max = MAX_STAT) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function applyGrowth(plant: ActivePlant, growthDelta: number): ActivePlant {
+  if (plant.isDead || plant.hasBloomed) return plant;
+  let growth = plant.growth + growthDelta;
+  let stage = plant.stage;
+  let hasBloomed = plant.hasBloomed;
+  let justBloomed = false;
+
+  if (growth >= MAX_STAT && stage < 5) {
+    growth = growth - MAX_STAT;
+    stage = (stage + 1) as ActivePlant["stage"];
+  }
+  if (stage === 5 && !hasBloomed) {
+    hasBloomed = true;
+    justBloomed = true;
+    growth = MAX_STAT;
+  }
+  if (growth < 0) growth = 0;
+  if (stage === 5) growth = clamp(growth);
+
+  return { ...plant, growth, stage, hasBloomed, justBloomed };
+}
+
+const initialDeck = shuffle([...BASE_DECK]);
+const initialHand = initialDeck.slice(0, HAND_SIZE);
+const initialDeckRest = initialDeck.slice(HAND_SIZE);
+
 export const initialGameState: GameState = {
-  day: 1,
-  seeds: 0,
-  deck: [],
-  hand: [],
+  slots: [null, null, null],
+  hand: initialHand,
+  deck: initialDeckRest,
   discard: [],
-  plants: [],
-  maxPlants: 3,
-  selectedCardIndex: null,
-  gameStatus: "start",
+  seeds: 3,
+  totalBlooms: 0,
+  tickCount: 0,
+  selectedSlot: null,
 };
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
-    case "START_GAME": {
-      const initialDeck = shuffle([...BASE_DECK]);
-      const initialHand = initialDeck.splice(0, HAND_SIZE);
-      
+
+    case "PLANT_SEED": {
+      const plant = PLANTS[action.plantType];
+      if (!plant) return state;
+      if (state.seeds < plant.seedCost) return state;
+      if (state.slots[action.slotIndex] !== null) return state;
+
       const newPlant: ActivePlant = {
-        id: Math.random().toString(36).substr(2, 9),
+        instanceId: Math.random().toString(36).slice(2, 9),
         type: action.plantType,
         stage: 1,
-        health: 50,
+        health: 60,
         growth: 0,
         happiness: 50,
         isDead: false,
         hasBloomed: false,
+        justBloomed: false,
       };
 
-      return {
-        ...initialGameState,
-        gameStatus: "playing",
-        deck: initialDeck,
-        hand: initialHand,
-        plants: [newPlant],
-      };
-    }
-
-    case "DRAW_CARDS": {
-      let currentDeck = [...state.deck];
-      let currentDiscard = [...state.discard];
-      let currentHand = [...state.hand];
-
-      while (currentHand.length < HAND_SIZE) {
-        if (currentDeck.length === 0) {
-          if (currentDiscard.length === 0) break; // no cards left at all
-          currentDeck = shuffle(currentDiscard);
-          currentDiscard = [];
-        }
-        currentHand.push(currentDeck.pop()!);
-      }
+      const newSlots = [...state.slots];
+      newSlots[action.slotIndex] = newPlant;
 
       return {
         ...state,
-        deck: currentDeck,
-        hand: currentHand,
-        discard: currentDiscard,
+        slots: newSlots,
+        seeds: state.seeds - plant.seedCost,
+        selectedSlot: null,
       };
-    }
-
-    case "SELECT_CARD": {
-      return { ...state, selectedCardIndex: action.index };
     }
 
     case "PLAY_CARD": {
-      if (state.selectedCardIndex === null) return state;
-      
-      const card = state.hand[state.selectedCardIndex];
-      const newHand = [...state.hand];
-      newHand.splice(state.selectedCardIndex, 1);
-      
+      const { slotIndex, cardIndex } = action;
+      const plant = state.slots[slotIndex];
+      if (!plant || plant.isDead || plant.hasBloomed) return state;
+      if (cardIndex < 0 || cardIndex >= state.hand.length) return state;
+
+      const card = state.hand[cardIndex];
+      const newHand = state.hand.filter((_, i) => i !== cardIndex);
       const newDiscard = [...state.discard, card];
 
-      const newPlants = state.plants.map(plant => {
-        if (plant.id !== action.plantId || plant.isDead || plant.hasBloomed) return plant;
+      const healthDelta = card.effects.health ?? 0;
+      const happinessDelta = card.effects.happiness ?? 0;
+      const growthDelta = card.effects.growth ?? 0;
 
-        let newHealth = Math.min(MAX_STATS, plant.health + (card.effects.health || 0));
-        let newHappiness = Math.min(MAX_STATS, plant.happiness + (card.effects.happiness || 0));
-        let newGrowth = plant.growth + (card.effects.growth || 0);
-        let newStage = plant.stage;
-
-        if (newGrowth >= MAX_STATS && plant.stage < 5) {
-          newGrowth = newGrowth - MAX_STATS;
-          newStage = (plant.stage + 1) as 1 | 2 | 3 | 4 | 5;
-        } else if (plant.stage === 5) {
-          newGrowth = Math.min(MAX_STATS, newGrowth);
-        }
-        
-        if (newGrowth < 0) newGrowth = 0;
-
-        const hasBloomed = newStage === 5;
-        
-        return {
-          ...plant,
-          health: newHealth,
-          happiness: newHappiness,
-          growth: newGrowth,
-          stage: newStage,
-          hasBloomed
-        };
-      });
-
-      // Award seeds if bloomed
-      let seedsGained = 0;
-      state.plants.forEach((p, i) => {
-        if (!p.hasBloomed && newPlants[i].hasBloomed) {
-          seedsGained += PLANTS[p.type].bloomReward;
-        }
-      });
-
-      return {
-        ...state,
-        hand: newHand,
-        discard: newDiscard,
-        plants: newPlants,
-        selectedCardIndex: null,
-        seeds: state.seeds + seedsGained,
+      let updated: ActivePlant = {
+        ...plant,
+        health: clamp(plant.health + healthDelta),
+        happiness: clamp(plant.happiness + happinessDelta),
       };
-    }
+      updated = applyGrowth(updated, growthDelta);
 
-    case "END_TURN": {
-      const newPlants = state.plants.map(plant => {
-        if (plant.isDead || plant.hasBloomed) return plant;
-        
-        const loss = PLANTS[plant.type].healthLossPerDay;
-        const newHealth = Math.max(0, plant.health - loss);
-        
-        return {
-          ...plant,
-          health: newHealth,
-          isDead: newHealth === 0
-        };
-      });
+      const newSlots = [...state.slots];
+      newSlots[slotIndex] = updated;
 
-      // Trigger DRAW_CARDS basically but returning the state modified
-      let currentDeck = [...state.deck];
-      let currentDiscard = [...state.discard];
-      let currentHand = [...state.hand];
-
-      // Discard remaining hand
-      currentDiscard.push(...currentHand);
-      currentHand = [];
-
-      while (currentHand.length < HAND_SIZE) {
-        if (currentDeck.length === 0) {
-          if (currentDiscard.length === 0) break;
-          currentDeck = shuffle(currentDiscard);
-          currentDiscard = [];
-        }
-        const card = currentDeck.pop();
-        if (card) currentHand.push(card);
+      let seedsGained = 0;
+      if (updated.justBloomed) {
+        seedsGained = PLANTS[plant.type].bloomReward;
       }
 
       return {
         ...state,
-        day: state.day + 1,
-        plants: newPlants,
-        deck: currentDeck,
-        hand: currentHand,
-        discard: currentDiscard,
-        selectedCardIndex: null,
+        slots: newSlots,
+        hand: newHand,
+        discard: newDiscard,
+        seeds: state.seeds + seedsGained,
+        totalBlooms: state.totalBlooms + (updated.justBloomed ? 1 : 0),
       };
     }
-    
+
+    case "TICK": {
+      const newTick = state.tickCount + 1;
+      let { deck, discard, hand } = state;
+      let newSlots = [...state.slots];
+      let seedsGained = 0;
+      let bloomCount = 0;
+
+      // Auto-draw a card
+      if (newTick % AUTO_DRAW_EVERY === 0 && hand.length < HAND_SIZE) {
+        const result = drawOne(deck, discard);
+        if (result.card) {
+          hand = [...hand, result.card];
+          deck = result.deck;
+          discard = result.discard;
+        }
+      }
+
+      // Auto-growth and health loss
+      newSlots = newSlots.map(plant => {
+        if (!plant || plant.isDead || plant.hasBloomed) return plant;
+
+        let updated = { ...plant };
+
+        // Health loss every HEALTH_LOSS_EVERY ticks
+        if (newTick % HEALTH_LOSS_EVERY === 0) {
+          const loss = PLANTS[plant.type].healthLossRate;
+          updated.health = Math.max(0, updated.health - loss);
+          if (updated.health === 0) {
+            updated.isDead = true;
+            return updated;
+          }
+        }
+
+        // Auto-growth every AUTO_GROWTH_EVERY ticks
+        if (newTick % AUTO_GROWTH_EVERY === 0) {
+          updated = applyGrowth(updated, 1);
+          if (updated.justBloomed) {
+            seedsGained += PLANTS[plant.type].bloomReward;
+            bloomCount++;
+          }
+        }
+
+        return updated;
+      });
+
+      return {
+        ...state,
+        tickCount: newTick,
+        slots: newSlots,
+        hand,
+        deck,
+        discard,
+        seeds: state.seeds + seedsGained,
+        totalBlooms: state.totalBlooms + bloomCount,
+      };
+    }
+
+    case "SELECT_SLOT": {
+      return { ...state, selectedSlot: action.slotIndex };
+    }
+
+    case "REMOVE_PLANT": {
+      const newSlots = [...state.slots];
+      newSlots[action.slotIndex] = null;
+      return { ...state, slots: newSlots, selectedSlot: null };
+    }
+
+    case "CLEAR_BLOOMED": {
+      const newSlots = [...state.slots];
+      const plant = newSlots[action.slotIndex];
+      if (plant) {
+        newSlots[action.slotIndex] = { ...plant, justBloomed: false };
+      }
+      return { ...state, slots: newSlots };
+    }
+
     default:
       return state;
   }

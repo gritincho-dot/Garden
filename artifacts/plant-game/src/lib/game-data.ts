@@ -17,7 +17,7 @@ export const CARDS: Record<string, CardDef> = {
     rarity: "common",
     effects: { growth: 20 },
     theme: "green",
-    iconName: "arrow-up"
+    iconName: "sprout"
   },
   prune: {
     id: "prune",
@@ -57,7 +57,7 @@ export const CARDS: Record<string, CardDef> = {
   },
   talk: {
     id: "talk",
-    name: "Talk to Plant",
+    name: "Talk",
     description: "+40 Happiness",
     rarity: "legendary",
     effects: { happiness: 40 },
@@ -69,13 +69,13 @@ export const CARDS: Record<string, CardDef> = {
     name: "Repot",
     description: "+30 Health & Happiness",
     rarity: "epic",
-    effects: { health: 30, happiness: 30, repot: true },
+    effects: { health: 30, happiness: 30 },
     theme: "terracotta",
     iconName: "box"
   }
 };
 
-export const BASE_DECK = [
+export const BASE_DECK: CardDef[] = [
   CARDS.water, CARDS.water, CARDS.water, CARDS.water, CARDS.water,
   CARDS.grow, CARDS.grow, CARDS.grow, CARDS.grow,
   CARDS.prune, CARDS.prune,
@@ -90,49 +90,55 @@ export const PLANTS: Record<string, PlantDef> = {
   Succulent: {
     id: "Succulent",
     name: "Succulent",
-    description: "Cute chunky design. Slow health loss.",
-    difficulty: "Easy",
-    healthLossPerDay: 3,
-    bloomReward: 3
-  },
-  Rose: {
-    id: "Rose",
-    name: "Rose",
-    description: "Romantic, dramatic bloom.",
-    difficulty: "Medium",
-    healthLossPerDay: 5,
-    bloomReward: 5
-  },
-  Monstera: {
-    id: "Monstera",
-    name: "Monstera",
-    description: "Big leaves that grow visually.",
-    difficulty: "Easy",
-    healthLossPerDay: 4,
-    bloomReward: 4
-  },
-  Orchid: {
-    id: "Orchid",
-    name: "Orchid",
-    description: "Stunning payoff, needs attention.",
-    difficulty: "Hard",
-    healthLossPerDay: 8,
-    bloomReward: 10
+    description: "Hardy and forgiving. Great starter plant.",
+    difficulty: "Very Easy",
+    healthLossRate: 3,
+    seedCost: 0,
+    bloomReward: 2
   },
   Cactus: {
     id: "Cactus",
     name: "Cactus",
-    description: "Minimal care needed.",
+    description: "Virtually indestructible. Very slow grower.",
     difficulty: "Very Easy",
-    healthLossPerDay: 1,
+    healthLossRate: 1,
+    seedCost: 0,
     bloomReward: 2
+  },
+  Monstera: {
+    id: "Monstera",
+    name: "Monstera",
+    description: "Big dramatic leaves. Steady grower.",
+    difficulty: "Easy",
+    healthLossRate: 4,
+    seedCost: 1,
+    bloomReward: 4
+  },
+  Rose: {
+    id: "Rose",
+    name: "Rose",
+    description: "Romantic and demanding. Worth every petal.",
+    difficulty: "Medium",
+    healthLossRate: 5,
+    seedCost: 2,
+    bloomReward: 5
   },
   Sunflower: {
     id: "Sunflower",
     name: "Sunflower",
-    description: "Massive bloom.",
+    description: "Loves sunlight. Towers when it blooms.",
     difficulty: "Medium",
-    healthLossPerDay: 6,
+    healthLossRate: 6,
+    seedCost: 3,
     bloomReward: 6
+  },
+  Orchid: {
+    id: "Orchid",
+    name: "Orchid",
+    description: "Delicate and exquisite. High risk, high reward.",
+    difficulty: "Hard",
+    healthLossRate: 8,
+    seedCost: 5,
+    bloomReward: 10
   }
 };
