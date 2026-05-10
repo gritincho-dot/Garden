@@ -1,79 +1,85 @@
 import { CardDef } from "@/lib/game-types";
-import { Droplet, Sprout, Scissors, Sun, Leaf, Cloud, MessageCircle, Package } from "lucide-react";
+import { Droplet, Sprout, Scissors, Sun, Leaf, Cloud, MessageCircle, Box } from "lucide-react";
 
 const THEME = {
-  blue:       { grad: "from-blue-600 to-blue-900",    border: "border-blue-500",   selBorder: "border-blue-300",   icon: Droplet,       glow: "#3b82f6" },
-  green:      { grad: "from-green-600 to-green-900",   border: "border-green-500",  selBorder: "border-green-300",  icon: Sprout,        glow: "#22c55e" },
-  orange:     { grad: "from-orange-600 to-orange-900", border: "border-orange-500", selBorder: "border-orange-300", icon: Scissors,      glow: "#f97316" },
-  gold:       { grad: "from-yellow-500 to-yellow-800", border: "border-yellow-400", selBorder: "border-yellow-200", icon: Sun,           glow: "#eab308" },
-  brown:      { grad: "from-amber-700 to-amber-950",   border: "border-amber-600",  selBorder: "border-amber-300",  icon: Leaf,          glow: "#d97706" },
-  cyan:       { grad: "from-cyan-600 to-cyan-900",     border: "border-cyan-500",   selBorder: "border-cyan-300",   icon: Cloud,         glow: "#06b6d4" },
-  purple:     { grad: "from-purple-600 to-purple-900", border: "border-purple-500", selBorder: "border-purple-300", icon: MessageCircle, glow: "#a855f7" },
-  terracotta: { grad: "from-rose-600 to-rose-900",     border: "border-rose-500",   selBorder: "border-rose-300",   icon: Package,       glow: "#f43f5e" },
+  blue:       { grad: ["#1e3a8a","#172554"], border: "#3b82f6", selBorder: "#93c5fd", Icon: Droplet,        glow: "#3b82f6", artBg: "#1e3a8a" },
+  green:      { grad: ["#14532d","#052e16"], border: "#22c55e", selBorder: "#86efac", Icon: Sprout,         glow: "#22c55e", artBg: "#14532d" },
+  orange:     { grad: ["#7c2d12","#431407"], border: "#f97316", selBorder: "#fdba74", Icon: Scissors,       glow: "#f97316", artBg: "#7c2d12" },
+  gold:       { grad: ["#78350f","#451a03"], border: "#f59e0b", selBorder: "#fde68a", Icon: Sun,            glow: "#f59e0b", artBg: "#78350f" },
+  brown:      { grad: ["#451a03","#2a0f01"], border: "#b45309", selBorder: "#d97706", Icon: Leaf,           glow: "#92400e", artBg: "#3b1f08" },
+  cyan:       { grad: ["#164e63","#0c2a35"], border: "#06b6d4", selBorder: "#67e8f9", Icon: Cloud,          glow: "#06b6d4", artBg: "#164e63" },
+  purple:     { grad: ["#4c1d95","#2e1065"], border: "#a855f7", selBorder: "#d8b4fe", Icon: MessageCircle,  glow: "#a855f7", artBg: "#4c1d95" },
+  terracotta: { grad: ["#881337","#4c0519"], border: "#f43f5e", selBorder: "#fda4af", Icon: Box,            glow: "#f43f5e", artBg: "#881337" },
 } as const;
 
-const RARITY_DOT: Record<CardDef["rarity"], string> = {
-  common: "bg-gray-400", uncommon: "bg-green-400", rare: "bg-blue-400",
-  epic: "bg-purple-400", legendary: "bg-yellow-400",
+const RARITY_PIP: Record<CardDef["rarity"], { color: string; char: string }> = {
+  common:    { color: "#9ca3af", char: "·" },
+  uncommon:  { color: "#22c55e", char: "◆" },
+  rare:      { color: "#60a5fa", char: "★" },
+  epic:      { color: "#a855f7", char: "★★" },
+  legendary: { color: "#fbbf24", char: "✦" },
 };
 
 interface GameCardProps {
   card: CardDef;
   selected?: boolean;
   onToggle?: () => void;
+  fanAngle?: number;
+  fanYOffset?: number;
 }
 
-export function GameCard({ card, selected, onToggle }: GameCardProps) {
+export function GameCard({ card, selected, onToggle, fanAngle = 0, fanYOffset = 0 }: GameCardProps) {
   const t = THEME[card.theme];
-  const Icon = t.icon;
+  const { Icon } = t;
+  const pip = RARITY_PIP[card.rarity];
 
   return (
     <button
       data-testid={`card-${card.id}`}
       onClick={onToggle}
-      className={`
-        relative flex-shrink-0 flex flex-col items-center justify-between
-        w-[70px] rounded-xl border-2 overflow-hidden
-        transition-all duration-150
-        active:scale-95
-        ${selected ? `${t.selBorder} scale-105` : t.border}
-      `}
+      className="relative flex-shrink-0 flex flex-col items-stretch overflow-hidden rounded-xl border-2 active:scale-95 transition-colors"
       style={{
-        height: 96,
-        background: `linear-gradient(160deg, var(--tw-gradient-from), var(--tw-gradient-to))`,
+        width: 66,
+        height: 94,
+        borderColor: selected ? t.selBorder : t.border,
+        background: `linear-gradient(165deg, ${t.grad[0]}, ${t.grad[1]})`,
         boxShadow: selected
-          ? `0 0 0 2px ${t.glow}, 0 0 18px ${t.glow}66, 0 4px 12px rgba(0,0,0,0.5)`
-          : "0 2px 8px rgba(0,0,0,0.4)",
-        transform: selected ? "translateY(-10px) scale(1.08)" : undefined,
+          ? `0 0 0 1.5px ${t.glow}, 0 0 20px ${t.glow}88, 0 -8px 20px rgba(0,0,0,0.5)`
+          : `0 2px 10px rgba(0,0,0,0.5)`,
       }}
     >
-      {/* Gradient overlay for depth */}
-      <div
-        className="absolute inset-0 opacity-100"
-        style={{
-          background: `linear-gradient(160deg, ${t.glow}55 0%, transparent 55%, rgba(0,0,0,0.3) 100%)`
-        }}
-      />
-
-      {/* Rarity dot */}
-      <div className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full z-10 ${RARITY_DOT[card.rarity]}`} />
-
-      {/* Selected checkmark shimmer */}
-      {selected && (
-        <div
-          className="absolute inset-0 rounded-xl pointer-events-none z-20"
-          style={{ background: `linear-gradient(135deg, transparent 60%, ${t.glow}33 100%)` }}
-        />
-      )}
-
-      {/* Icon */}
-      <div className="relative z-10 flex items-center justify-center mt-3">
-        <Icon className="w-7 h-7 text-white drop-shadow" />
+      {/* Art frame */}
+      <div className="relative flex items-center justify-center" style={{ height: 52, background: `${t.artBg}cc` }}>
+        {/* Corner pip */}
+        <div className="absolute top-1 left-1.5 text-[7px] font-bold" style={{ color: pip.color }}>
+          {pip.char}
+        </div>
+        {/* Gradient depth */}
+        <div className="absolute inset-0" style={{
+          background: `radial-gradient(ellipse at 50% 30%, ${t.glow}33 0%, transparent 70%)`
+        }} />
+        {/* Icon */}
+        <Icon className="relative z-10 w-6 h-6 drop-shadow-sm" style={{ color: "white" }} />
+        {/* Selected shimmer */}
+        {selected && (
+          <div className="absolute inset-0" style={{
+            background: `linear-gradient(135deg, ${t.glow}22 0%, transparent 60%, ${t.glow}11 100%)`
+          }} />
+        )}
       </div>
 
-      {/* Name */}
-      <div className="relative z-10 pb-2 px-1 text-center">
-        <span className="text-[10px] font-bold text-white/90 leading-tight block">
+      {/* Thin divider */}
+      <div style={{ height: 1, background: `linear-gradient(90deg, transparent, ${t.border}66, transparent)` }} />
+
+      {/* Card name */}
+      <div
+        className="flex-1 flex items-center justify-center px-1"
+        style={{ background: `linear-gradient(to bottom, ${t.grad[1]}, rgba(0,0,0,0.4))` }}
+      >
+        <span
+          className="text-[9px] font-bold text-center leading-tight text-white/90"
+          style={{ fontFamily: "var(--app-font-display)", letterSpacing: "0.04em" }}
+        >
           {card.name}
         </span>
       </div>

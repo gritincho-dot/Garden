@@ -1,13 +1,16 @@
 export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 export type Suit = "water" | "light" | "care" | "earth";
 export type CardTheme = "blue" | "green" | "orange" | "gold" | "brown" | "cyan" | "purple" | "terracotta";
+export type PlantRarity = "common" | "uncommon" | "rare" | "legendary";
+export type Weather = "none" | "rain" | "sunshine" | "frost" | "storm" | "moonlight";
+export type PlantVisualState = "normal" | "wet" | "frozen" | "burned" | "glowing";
 
 export interface CardDef {
   id: string;
   name: string;
   description: string;
   rarity: Rarity;
-  value: number;        // 1–8 for straight detection
+  value: number;
   suit: Suit;
   effects: {
     health?: number;
@@ -28,6 +31,9 @@ export interface PlantDef {
   healthLossRate: number;
   seedCost: number;
   bloomReward: number;
+  rarity: PlantRarity;
+  flavorText: string;
+  stageNames: [string, string, string, string, string];
 }
 
 export interface ActivePlant {
@@ -44,15 +50,8 @@ export interface ActivePlant {
 }
 
 export type PokerHandType =
-  | "high-card"
-  | "pair"
-  | "two-pair"
-  | "three-of-a-kind"
-  | "straight"
-  | "flush"
-  | "full-house"
-  | "four-of-a-kind"
-  | "straight-flush";
+  | "high-card" | "pair" | "two-pair" | "three-of-a-kind"
+  | "straight" | "flush" | "full-house" | "four-of-a-kind" | "straight-flush";
 
 export interface HandResult {
   type: PokerHandType;
@@ -60,19 +59,22 @@ export interface HandResult {
   tagline: string;
   targetAll: boolean;
   color: string;
+  weatherTrigger?: Weather;
 }
 
 export interface GameState {
   slots: (ActivePlant | null)[];
-  hand: CardDef[];           // always 10 cards
-  selectedIndices: number[]; // which card indices are selected
+  hand: CardDef[];
+  selectedIndices: number[];
   focusedSlot: number | null;
   detectedHand: HandResult | null;
   seeds: number;
   totalBlooms: number;
   tickCount: number;
   lastPlayedHand: HandResult | null;
-  animatingCards: number[];   // indices leaving (for exit animation trigger)
+  animatingCards: number[];
+  weather: Weather;
+  weatherTicksLeft: number;
 }
 
 export type GameAction =
